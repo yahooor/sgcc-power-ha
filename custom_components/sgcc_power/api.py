@@ -37,6 +37,7 @@ from .models import (
     MonthlyBill,
     PowerAccount,
     YearlyBilling,
+    _number,
 )
 
 LOGIN_PATH = "emss-uia-center-front/member/c2/f01"
@@ -667,16 +668,7 @@ class SgccPowerAppApi:
                     readings.append(DailyReading.from_api(value))
                 except ValueError:
                     continue
-        total: float | None
-        try:
-            total = (
-                float(data["totalPq"])
-                if data.get("totalPq") not in (None, "", "-")
-                else None
-            )
-        except (TypeError, ValueError):
-            total = None
-        return readings, total
+        return readings, _number(data.get("totalPq"))
 
     async def async_query_monthly_bills(
         self, account: PowerAccount, year: int
@@ -743,21 +735,16 @@ class SgccPowerAppApi:
         for value in raw_readings:
             if not isinstance(value, Mapping):
                 continue
-            try:
-                readings.append((float(value.get("time", 0)), float(value["readPq"])))
-            except (KeyError, TypeError, ValueError):
-                continue
+            sample_time = _number(value.get("time", 0))
+            reading = _number(value.get("readPq"))
+            if sample_time is not None and reading is not None:
+                readings.append((sample_time, reading))
         if not readings:
             return None
-        transformer_ratio: float | None
-        try:
-            transformer_ratio = float(meter["tFactor"])
-        except (KeyError, TypeError, ValueError):
-            transformer_ratio = None
         result = MeterReading(
             day=reading_date,
             reading=max(readings, key=lambda value: value[0])[1],
-            transformer_ratio=transformer_ratio,
+            transformer_ratio=_number(meter.get("tFactor")),
         )
         self._meter_cache[cache_key] = result
         return result

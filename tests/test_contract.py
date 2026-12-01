@@ -363,6 +363,29 @@ def test_history_preserves_daily_readings_when_billing_is_offline(monkeypatch) -
     assert usage.monthly_bills == ()
 
 
+def test_meter_reading_ignores_nonfinite_samples(monkeypatch) -> None:
+    from unittest.mock import AsyncMock
+
+    from custom_components.sgcc_power.models import MonthlyBill
+
+    api, _ = make_api()
+    responses = [
+        {"list": [{"meterBarCode": "synthetic-meter", "tFactor": "Inf"}]},
+        {"list": [{"time": "3000", "readPq": "NaN"}, {"time": "2000", "readPq": "0"}]},
+    ]
+    monkeypatch.setattr(
+        api, "_async_authenticated_data", AsyncMock(side_effect=responses)
+    )
+    meter = asyncio.run(
+        api.async_query_month_end_meter(
+            _account(), MonthlyBill(date(2040, 4, 1), 29.0, 15.0)
+        )
+    )
+    assert meter is not None
+    assert meter.reading == 0.0
+    assert meter.transformer_ratio is None
+
+
 def test_meter_reading_cache_follows_corrected_bill_end_date(monkeypatch) -> None:
     from unittest.mock import AsyncMock
 

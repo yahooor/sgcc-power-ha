@@ -5,6 +5,7 @@ Adapted from stevenjoezhang/hass-state-grid (MIT License).
 
 from __future__ import annotations
 
+import math
 import re
 import secrets
 import string
@@ -193,9 +194,10 @@ def _number(value: Any) -> float | None:
     if value in (None, "", "-", "--"):
         return None
     try:
-        return float(str(value).replace(",", ""))
+        number = float(str(value).replace(",", ""))
     except ValueError:
         return None
+    return number if math.isfinite(number) else None
 
 
 def _day(value: Any) -> date:

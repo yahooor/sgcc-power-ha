@@ -35,6 +35,15 @@ def test_daily_reading_tou_fields() -> None:
     assert reading.tip == 0
 
 
+def test_nonfinite_readings_are_missing_and_zero_is_preserved() -> None:
+    reading = DailyReading.from_api(
+        {"day": "2040-04-11", "dayElePq": "NaN", "thisAmt": "Infinity", "thisVPq": "0"}
+    )
+    assert reading.usage is None
+    assert reading.charge is None
+    assert reading.valley == 0.0
+
+
 def test_monthly_bill_prefers_top_level_and_falls_back_to_elelist() -> None:
     bill = MonthlyBill.from_api(
         {"ym": "202609", "monthPq": "432.0", "monthAmt": "286.12"}
