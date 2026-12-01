@@ -809,9 +809,9 @@ class SgccPowerAppApi:
                     monthly_bills = previous_billing.bills
             except SgccPowerAuthenticationError:
                 raise
-            except SgccPowerApiError:
-                # Some regions or account types do not expose settled bills.
-                # Daily electricity remains useful, so keep those entities online.
+            except (SgccPowerApiError, SgccPowerNetworkError):
+                # Settled bills are supplementary and can be unavailable by region
+                # or during a network error. Keep the daily readings online.
                 pass
 
             billing_account: AccountBalance | None = None

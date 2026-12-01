@@ -332,18 +332,51 @@ def test_payload_shapes_match_wire_contract() -> None:
     )
 
 
+def test_history_preserves_daily_readings_when_billing_is_offline(monkeypatch) -> None:
+    from unittest.mock import AsyncMock, PropertyMock
+
+    from custom_components.sgcc_power.models import DailyReading
+
+    api, _ = make_api()
+    account = _account()
+    monkeypatch.setattr(type(api), "accounts", PropertyMock(return_value=[account]))
+    today = date(2040, 4, 12)
+    reading = DailyReading.from_api({"day": "2040-04-11", "dayElePq": "0"})
+    monkeypatch.setattr(api, "async_ensure_login", AsyncMock())
+    monkeypatch.setattr(
+        api, "async_query_daily_usage", AsyncMock(return_value=([reading], 0.0))
+    )
+    monkeypatch.setattr(
+        api,
+        "async_query_monthly_bills",
+        AsyncMock(side_effect=SgccPowerNetworkError("offline")),
+    )
+    monkeypatch.setattr(
+        api, "async_query_account_balance", AsyncMock(return_value=None)
+    )
+
+    usage = asyncio.run(api.async_query_history(months=1, today=today))[
+        account.account_id
+    ]
+    assert usage.readings == (reading,)
+    assert usage.current_month_total == 0.0
+    assert usage.monthly_bills == ()
+
+
 def test_meter_reading_cache_follows_corrected_bill_end_date(monkeypatch) -> None:
     from unittest.mock import AsyncMock
 
     from custom_components.sgcc_power.models import MonthlyBill
 
     api, _ = make_api()
-    api_data = AsyncMock(side_effect=[
-        {"list": [{"meterBarCode": "synthetic-meter"}]},
-        {"list": [{"time": "2000", "readPq": "120"}]},
-        {"list": [{"meterBarCode": "synthetic-meter"}]},
-        {"list": [{"time": "2000", "readPq": "111"}]},
-    ])
+    api_data = AsyncMock(
+        side_effect=[
+            {"list": [{"meterBarCode": "synthetic-meter"}]},
+            {"list": [{"time": "2000", "readPq": "120"}]},
+            {"list": [{"meterBarCode": "synthetic-meter"}]},
+            {"list": [{"time": "2000", "readPq": "111"}]},
+        ]
+    )
     monkeypatch.setattr(api, "_async_authenticated_data", api_data)
     month = date(2040, 4, 1)
     original = MonthlyBill(month, 29.0, 15.0)
